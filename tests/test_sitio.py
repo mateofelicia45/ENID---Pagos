@@ -472,3 +472,19 @@ def test_aviso_claro_cuando_faltan_migraciones(app, cliente, monkeypatch):
 def test_whatsapp_por_defecto_si_el_admin_no_cargo_numero(cliente):
     html = cliente.get("/").get_data(as_text=True)
     assert "https://wa.me/5493515523929" in html and "boton-whatsapp" in html
+
+
+def test_orden_de_la_portada(app, cliente):
+    """Testimonios segundos; Leonardo y sus libros entre las novedades y las preguntas."""
+    from ajustes import guardar_ajustes
+    from test_programa import _cargar
+    _cargar(app)
+    with ctx():
+        guardar_ajustes({"entrenador_nombre": "Leonardo Felicia"})
+        db.session.add(Testimonio(nombre="Ana", texto="Muy bueno", permiso=True))
+        db.session.commit()
+    html = cliente.get("/").get_data(as_text=True)
+    orden = ["testimonios", "propuesta", "modalidades", "precio", "novedades",
+             "entrenador", "libros-entrenador", "preguntas"]
+    lugares = [html.index(f' id="{seccion}"') for seccion in orden]
+    assert lugares == sorted(lugares)
