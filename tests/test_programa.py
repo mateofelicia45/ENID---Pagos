@@ -31,7 +31,7 @@ def test_carga_8_modulos_con_temario_fechas_y_packs(app):
         packs = {p.nombre: p for p in db.session.query(Pack)}
         assert packs["Primer cuatrimestre"].precio == Decimal("350000")
         assert packs["Primer cuatrimestre"].libro_regalo == "100 sesiones de entrenamiento"
-        assert packs["Segundo cuatrimestre"].libro_regalo == "Acompañando al líder"
+        assert packs["Segundo cuatrimestre"].libro_regalo == "Acompañando a liderar"
         assert packs["Programa completo"].libro_regalo is None
         assert [c.numero for c in packs["Segundo cuatrimestre"].cursos] == [5, 6, 7, 8]
         assert packs["Programa completo"].vendible_hasta is None  # se vende todo el año
@@ -114,7 +114,7 @@ def test_carga_los_cuatro_libros_una_sola_vez(app, cliente, cliente_admin):
         guardar()
     _cargar(app)
     html = cliente.get("/").get_data(as_text=True)
-    assert html.count('class="libro-autor"') == 4 and html.count('alt="Tapa de ') == 3
+    assert html.count('class="libro-autor"') == 4 and html.count('alt="Tapa de ') == 4
     apartado = html[html.index('id="libros-entrenador"'):]
     apartado = apartado[:apartado.index("</section>")]
     assert apartado.count("Consultar por WhatsApp") == 3  # sin link de compra todavía
@@ -135,3 +135,22 @@ def test_carga_los_cuatro_libros_una_sola_vez(app, cliente, cliente_admin):
     with ctx():
         assert db.session.query(Libro).count() == 3
     assert "Comprar en Mercado Libre" in cliente.get("/").get_data(as_text=True)
+
+
+def test_el_cuarto_libro_ya_cargado_toma_el_titulo_y_la_tapa(app, cliente):
+    from models import Libro
+    viejo, nuevo = "Acompañando al líder", "Acompañando a liderar"
+    _cargar(app)
+    with ctx():
+        libro = db.session.query(Libro).filter_by(titulo=nuevo).one()
+        libro.titulo, libro.imagen = viejo, None
+        for pack in db.session.query(Pack):
+            pack.descripcion = pack.descripcion.replace(nuevo, viejo)
+            pack.libro_regalo = viejo if pack.libro_regalo == nuevo else pack.libro_regalo
+        db.session.commit()
+    _cargar(app)
+    html = cliente.get("/").get_data(as_text=True)
+    assert viejo not in html and f'alt="Tapa de {nuevo}"' in html
+    with ctx():
+        assert db.session.query(Libro).count() == 4
+        assert db.session.query(Pack).filter_by(nombre="Segundo cuatrimestre").one().libro_regalo == nuevo

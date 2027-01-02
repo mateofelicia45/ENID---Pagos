@@ -1667,7 +1667,7 @@ body {
 
 @media (max-width: 575.98px) {
     .resenas-gente.muchas {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(var(--por-fila, 6), minmax(0, 1fr));
     }
 }
 
