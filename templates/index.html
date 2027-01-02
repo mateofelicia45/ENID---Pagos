@@ -138,7 +138,7 @@
                 </div>
                 {% if testimonios | length > 1 %}
                 <div class="resenas-controles" hidden>
-                    <div class="resenas-gente{{ ' muchas' if testimonios | length > 6 }}">
+                    <div class="resenas-gente{{ ' muchas' if testimonios | length > 6 }}" style="--por-fila: {{ 7 if testimonios | length in (7, 13, 14) else 6 }}">
                         {% for t in testimonios %}
                         <button type="button" data-ir="{{ loop.index0 }}" title="{{ t.nombre }}" aria-label="Ver el testimonio de {{ t.nombre }}">
                             <i></i>

@@ -255,7 +255,7 @@ TEMAS_GENERALES = {
 
 # Regalos en PDF (se suben desde el panel cuando estén; hasta entonces no aparece el botón de leer).
 REGALO_PRIMER_CUATRIMESTRE = "100 sesiones de entrenamiento"
-REGALO_SEGUNDO_CUATRIMESTRE = "Acompañando al líder"
+REGALO_SEGUNDO_CUATRIMESTRE = "Acompañando a liderar"
 
 # Ficha del profe, según su currículum (confirmado por Mateo el 23/12/2026). ENID va primero:
 # Leonardo aparece como fundador y docente, no como dueño de "sus" cursos. Solo se completa si
@@ -276,11 +276,11 @@ PROFE_BIO = (
 
 PACKS = [
     # (nombre, descripción, precio, módulos (1-based), vendible hasta, acceso hasta, libro de regalo)
-    ("Programa completo", "Los 8 módulos en vivo, de febrero a septiembre de 2027. Incluye los dos regalos en PDF: 100 sesiones de entrenamiento y el libro «Acompañando al líder».", Decimal("500000"),
+    ("Programa completo", "Los 8 módulos en vivo, de febrero a septiembre de 2027. Incluye los dos regalos en PDF: 100 sesiones de entrenamiento y el libro «Acompañando a liderar».", Decimal("500000"),
      range(1, 9), None, (2027, 11, 30), None),
     ("Primer cuatrimestre", "Módulos 1 al 4 (febrero a mayo). Incluye de regalo un PDF con 100 sesiones de entrenamiento.",
      Decimal("350000"), range(1, 5), None, (2027, 7, 31), REGALO_PRIMER_CUATRIMESTRE),
-    ("Segundo cuatrimestre", "Módulos 5 al 8 (junio a septiembre). Incluye de regalo el libro «Acompañando al líder» en PDF.",
+    ("Segundo cuatrimestre", "Módulos 5 al 8 (junio a septiembre). Incluye de regalo el libro «Acompañando a liderar» en PDF.",
      Decimal("350000"), range(5, 9), None, (2027, 11, 30), REGALO_SEGUNDO_CUATRIMESTRE),
 ]
 
@@ -294,8 +294,9 @@ LIBROS = [
      "juego-de-superioridades.jpg"),
     ("Equipos con identidad", "Leonardo Felicia · 2020", "Táctica",
      "Principios del juego y su aplicación práctica: Guardiola, Bielsa y Simeone.", "equipos-con-identidad.jpg"),
-    ("Acompañando al líder", "Leonardo Felicia", "Liderazgo",
-     "Viene de regalo, en PDF, con el segundo cuatrimestre y con el programa completo.", None),
+    ("Acompañando a liderar", "Leonardo Felicia", "Liderazgo",
+     "El valor de creer, escuchar y acompañar. Viene de regalo, en PDF, con el segundo cuatrimestre y con el "
+     "programa completo.", "acompanando-a-liderar.jpg"),
 ]
 
 
@@ -377,6 +378,29 @@ def cargar_packs(cursos):
     return creados
 
 
+def _tapa(nombre):
+    with open(os.path.join(current_app.static_folder, "img", "libros", nombre), "rb") as archivo:
+        datos, mimetype, ancho, alto = procesar_imagen(archivo, max_lado=800)
+    return Imagen(nombre=nombre, mimetype=mimetype, datos=datos, ancho=ancho, alto=alto)
+
+
+def corregir_cuarto_libro():
+    """El 4.º libro se cargó sin tapa y como «Acompañando al líder»; la tapa dice «Acompañando a liderar».
+
+    Busca solo el título viejo: una vez corregido no encuentra nada y no pisa lo que se edite después.
+    """
+    viejo, (nuevo, _, _, descripcion, tapa) = "Acompañando al líder", LIBROS[-1]
+    for libro in db.session.execute(
+            db.select(Libro).where(Libro.titulo == viejo, Libro.del_entrenador.is_(True))).scalars():
+        libro.titulo, libro.descripcion = nuevo, descripcion
+        libro.imagen = libro.imagen or _tapa(tapa)
+    for pack in db.session.execute(db.select(Pack)).scalars():
+        if pack.libro_regalo == viejo:
+            pack.libro_regalo = nuevo
+        if viejo in (pack.descripcion or ""):
+            pack.descripcion = pack.descripcion.replace(viejo, nuevo)
+
+
 def cargar_libros():
     """Carga una sola vez los libros de Leonardo. Después se editan (o se borran) desde el panel."""
     if db.session.get(Ajuste, "libros_cargados"):
@@ -386,11 +410,7 @@ def cargar_libros():
     for orden, (titulo, autor, tema, descripcion, tapa) in enumerate(LIBROS, 1):
         if titulo.casefold() in ya_estan:
             continue
-        imagen = None
-        if tapa:
-            with open(os.path.join(current_app.static_folder, "img", "libros", tapa), "rb") as archivo:
-                datos, mimetype, ancho, alto = procesar_imagen(archivo, max_lado=800)
-            imagen = Imagen(nombre=tapa, mimetype=mimetype, datos=datos, ancho=ancho, alto=alto)
+        imagen = _tapa(tapa)
         db.session.add(Libro(titulo=titulo, autor=autor, tema=tema, descripcion=descripcion, url="",
                              imagen=imagen, orden=orden, del_entrenador=True))
         creados += 1
@@ -411,6 +431,7 @@ def cargar_todo(pisar_sitio=False, con_packs=True):
     cursos = cargar_modulos()
     packs = cargar_packs(cursos) if con_packs else 0
     cargar_libros()
+    corregir_cuarto_libro()
     db.session.commit()
     campos = cargar_datos_sitio(pisar=pisar_sitio)
     return cursos, packs, campos
